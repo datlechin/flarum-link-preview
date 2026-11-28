@@ -121,6 +121,49 @@ class ReadsOnlyTheHeadOfAPageTest extends TestCase
     }
 
     #[Test]
+    #[DataProvider('interimResponses')]
+    public function an_interim_response_before_the_page_is_skipped(array $statuses): void
+    {
+        $fetcher = $this->fetcher([self::html(self::HTML)], interim: $statuses);
+
+        $this->assertSame(self::HEAD, $fetcher->fetch('https://example.com/a')->html);
+    }
+
+    public static function interimResponses(): array
+    {
+        return [
+            'continue' => [[100]],
+            'early hints' => [[103]],
+            'early hints twice' => [[103, 103]],
+        ];
+    }
+
+    #[Test]
+    public function a_status_after_early_hints_is_the_one_that_counts(): void
+    {
+        $fetcher = $this->fetcher([self::html(self::HTML, ['http_code' => 503])], interim: [103]);
+
+        $this->expectException(FetchFailedException::class);
+        $this->expectExceptionCode(503);
+
+        $fetcher->fetch('https://example.com/a');
+    }
+
+    #[Test]
+    public function a_redirect_after_early_hints_is_followed(): void
+    {
+        $fetcher = $this->fetcher([
+            self::redirect('https://elsewhere.test/final'),
+            self::html(self::HTML),
+        ], interim: [103]);
+
+        $result = $fetcher->fetch('https://example.com/a');
+
+        $this->assertSame('https://elsewhere.test/final', $result->effectiveUrl);
+        $this->assertRequestsMade(2);
+    }
+
+    #[Test]
     public function a_redirect_chain_ends_at_the_page_it_reached(): void
     {
         $fetcher = $this->fetcher([

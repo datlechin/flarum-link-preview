@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- A site that sends an interim response, such as `103 Early Hints`, before the page made the fetch fail with `Call to a member function append() on null`.
+
 ## [2.2.0] - 2026-10-26
 
 ### Fixed

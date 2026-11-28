@@ -22,7 +22,8 @@ trait BuildsAFetcher
 {
     private array $requests = [];
 
-    private function fetcher(array $responses, array $addresses = []): HeadFetcher
+    /** @param list<int> $interim */
+    private function fetcher(array $responses, array $addresses = [], array $interim = []): HeadFetcher
     {
         $this->requests = [];
 
@@ -31,6 +32,10 @@ trait BuildsAFetcher
 
             return array_shift($responses) ?? throw new LogicException("No response queued for $url.");
         });
+
+        if ($interim !== []) {
+            $transport = new SendsInterimResponses($transport, $interim);
+        }
 
         $client = new NoPrivateNetworkHttpClient($transport, LinkPreviewServiceProvider::BLOCKED_SUBNETS);
 

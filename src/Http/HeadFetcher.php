@@ -144,6 +144,10 @@ final class HeadFetcher
             }
 
             try {
+                if ($chunk->getInformationalStatus() !== null) {
+                    continue;
+                }
+
                 if ($chunk->isFirst()) {
                     $location = $response->getInfo('redirect_url');
 
