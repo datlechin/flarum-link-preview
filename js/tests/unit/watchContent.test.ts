@@ -2,6 +2,7 @@
  * @jest-environment-options {"url": "https://f.test/"}
  */
 
+import { jest } from '@jest/globals';
 import bootstrapForum from '@flarum/jest-config/src/bootstrap/forum';
 import app from 'flarum/forum/app';
 import Component from 'flarum/common/Component';
@@ -70,6 +71,19 @@ describe('content another extension registers', () => {
     m.render(root, m(Article, { html: `<p>${LINK}</p>` }));
 
     expect(root.querySelectorAll('.LinkPreview-container')).toHaveLength(1);
+  });
+
+  it('is left as plain links for a crawler', () => {
+    const userAgent = jest
+      .spyOn(navigator, 'userAgent', 'get')
+      .mockReturnValue('Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)');
+
+    m.render(root, m(Article, { html: `<p>${LINK}</p>` }));
+
+    expect(root.querySelector('.LinkPreview-container')).toBeNull();
+    expect(root.querySelector('a.LinkPreview-source')).toBeNull();
+
+    userAgent.mockRestore();
   });
 
   it('leaves a component nobody registered alone', () => {

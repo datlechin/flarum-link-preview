@@ -73,6 +73,22 @@ afterEach(() => jest.useRealTimers());
 
 const urlsSent = () => requests.map((request) => request.body.urls ?? [request.body.url]);
 
+describe('a crawler rendering the page', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('asks the API for nothing and is left with the plain link', async () => {
+    jest.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)');
+
+    const onChange = jest.fn();
+
+    store.loadPreview('https://example.com/a', onChange);
+    await jest.advanceTimersByTimeAsync(FLUSH_DELAY);
+
+    expect(requests).toHaveLength(0);
+    expect(store.previewFor('https://example.com/a').status).toBe('failed');
+  });
+});
+
 describe('asking for a preview', () => {
   it('costs one request however many cards want the same url', async () => {
     const first = jest.fn();

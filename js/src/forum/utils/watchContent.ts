@@ -4,6 +4,7 @@ import type Component from 'flarum/common/Component';
 import type Mithril from 'mithril';
 
 import collectPreviewTargets from './collectLinks';
+import isCrawler from './isCrawler';
 import { mountCard, removeCardsWithin, sweepDetachedCards, unmountCardsWithin } from './cardRegistry';
 
 export type ContentBodies = (this: any, vnode: Mithril.VnodeDOM<any, any>) => Iterable<HTMLElement>;
@@ -51,5 +52,5 @@ export function topLevelElements(vnode: Mithril.VnodeDOM): HTMLElement[] {
 }
 
 function previewsHidden(): boolean {
-  return Boolean(app.session.user?.preferences()?.hideLinkPreviews);
+  return isCrawler() || Boolean(app.session.user?.preferences()?.hideLinkPreviews);
 }

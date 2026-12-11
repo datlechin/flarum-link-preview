@@ -1,6 +1,7 @@
 import app from 'flarum/forum/app';
 
 import type { PreviewData, PreviewState } from '../../common/types';
+import isCrawler from './isCrawler';
 
 const TTL = 5 * 60 * 1000;
 const MAX_ENTRIES = 200;
@@ -33,6 +34,12 @@ export function previewFor(url: string): PreviewState {
 }
 
 export function loadPreview(url: string, onChange: () => void): void {
+  if (isCrawler()) {
+    entries.set(url, { state: { status: 'failed', code: UNKNOWN }, expires: Infinity });
+    evict();
+    return;
+  }
+
   const waiting = pending.get(url);
 
   if (waiting) {

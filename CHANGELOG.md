@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Search engine crawlers that render pages, such as Googlebot, requested previews from `/api/datlechin-link-preview/batch`. The requests failed and showed up as 4xx crawl errors in Google Search Console. Crawlers now get plain links and make no preview requests.
+
 ## [2.2.1] - 2026-11-28
 
 ### Fixed
