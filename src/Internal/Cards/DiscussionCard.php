@@ -17,10 +17,11 @@ use Datlechin\LinkPreview\Internal\Meta;
 use Datlechin\LinkPreview\Internal\RouteCard;
 use Flarum\Discussion\Discussion;
 use Flarum\Extension\ExtensionManager;
+use Flarum\Http\RequestUtil;
 use Flarum\Post\CommentPost;
 use Flarum\Tags\Tag;
 use Flarum\User\User;
-use s9e\TextFormatter\Utils;
+use Laminas\Diactoros\ServerRequest;
 
 final class DiscussionCard implements RouteCard
 {
@@ -64,15 +65,21 @@ final class DiscussionCard implements RouteCard
             return null;
         }
 
-        $xml = $post->parsed_content;
+        // Rendered for the reader, so that what other extensions hide from them stays hidden.
+        $html = $post->withoutRelations()->formatContent(RequestUtil::withActor(new ServerRequest(), $actor));
 
-        if (! is_string($xml) || $xml === '') {
-            return null;
-        }
-
-        $plain = trim(preg_replace('/\s+/', ' ', Utils::removeFormatting($xml)) ?? '');
+        $plain = self::plainText($html);
 
         return $plain === '' ? null : mb_substr($plain, 0, self::MAX_DESCRIPTION_LENGTH);
+    }
+
+    private static function plainText(string $html): string
+    {
+        $html = preg_replace('~<(script|style)\b.*?</\1>~is', '', $html) ?? '';
+        $html = preg_replace('~<br\b[^>]*>|</(?:p|div|li|h[1-6]|blockquote|pre|t[dhr])>~i', '$0 ', $html) ?? '';
+        $text = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return trim(preg_replace('/\s+/u', ' ', $text) ?? '');
     }
 
     private function tagNames(Discussion $discussion, User $actor): array

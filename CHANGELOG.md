@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.2.3] - 2026-12-22
+
+### Security
+
+- The card of a discussion could show text that another extension hides from the reader, such as `[LOGIN]`, `[LIKE]` or `[REPLY]` content from BBCode Hide Content. The description is now taken from the post as the reader sees it.
+
+### Fixed
+
+- Paragraphs and line breaks could run together in the description of a discussion.
+
 ## [2.2.2] - 2026-12-11
 
 ### Fixed
@@ -102,7 +112,8 @@ Requires Flarum 2.0. The extension was rewritten.
 - Only `http` and `https` URLs are fetched, and TLS certificates are always verified.
 - Each page is limited to 1 MiB and 8 seconds, and each user to 30 requests per minute. Failed previews are cached.
 
-[Unreleased]: https://github.com/datlechin/flarum-link-preview/compare/v2.2.2...HEAD
+[Unreleased]: https://github.com/datlechin/flarum-link-preview/compare/v2.2.3...HEAD
+[2.2.3]: https://github.com/datlechin/flarum-link-preview/compare/v2.2.2...v2.2.3
 [2.2.2]: https://github.com/datlechin/flarum-link-preview/compare/v2.2.1...v2.2.2
 [2.2.1]: https://github.com/datlechin/flarum-link-preview/compare/v2.2.0...v2.2.1
 [2.2.0]: https://github.com/datlechin/flarum-link-preview/compare/v2.1.0...v2.2.0
