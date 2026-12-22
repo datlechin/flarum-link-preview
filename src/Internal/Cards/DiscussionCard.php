@@ -11,62 +11,116 @@
 
 namespace Datlechin\LinkPreview\Internal\Cards;
 
+use Carbon\Carbon;
 use Datlechin\LinkPreview\Internal\Card;
 use Datlechin\LinkPreview\Internal\MatchedRoute;
 use Datlechin\LinkPreview\Internal\Meta;
 use Datlechin\LinkPreview\Internal\RouteCard;
-use Flarum\Discussion\Discussion;
+use Flarum\Api\Client;
 use Flarum\Extension\ExtensionManager;
-use Flarum\Http\RequestUtil;
-use Flarum\Post\CommentPost;
 use Flarum\Tags\Tag;
 use Flarum\User\User;
-use Laminas\Diactoros\ServerRequest;
+use Illuminate\Support\Arr;
 
 final class DiscussionCard implements RouteCard
 {
     private const MAX_DESCRIPTION_LENGTH = 400;
 
-    public function __construct(private ExtensionManager $extensions)
+    public function __construct(private ExtensionManager $extensions, private Client $api)
     {
     }
 
     public function card(MatchedRoute $route, User $actor): ?Card
     {
-        $discussion = Discussion::whereVisibleTo($actor)->find((int) $route->parameter('id'));
+        $id = (int) $route->parameter('id');
+        $document = $this->fetch($id, $actor);
 
-        if (! $discussion instanceof Discussion) {
+        $post = Arr::get($document, 'data.0.attributes');
+        $discussion = self::included($document, 'discussions');
+        $title = $discussion['title'] ?? null;
+
+        // An extension may let the reader know of a discussion, but not what it is about.
+        if (! is_array($post) || ! is_string($title) || $title === '') {
             return null;
         }
 
-        $meta = array_map(Meta::text(...), $this->tagNames($discussion, $actor));
+        $meta = array_map(Meta::text(...), $this->tagNames($id, $actor));
 
-        $author = $discussion->user?->username;
+        $author = self::included($document, 'users')['username'] ?? null;
 
-        if ($author !== null) {
+        if (is_string($author) && $author !== '') {
             $meta[] = Meta::user($author);
         }
 
-        $meta[] = Meta::count('datlechin-link-preview.forum.meta.replies', max(0, $discussion->comment_count - 1));
-        $meta[] = Meta::date($discussion->created_at);
+        $comments = $discussion['commentCount'] ?? null;
+        $createdAt = $discussion['createdAt'] ?? null;
+
+        if (is_int($comments)) {
+            $meta[] = Meta::count('datlechin-link-preview.forum.meta.replies', max(0, $comments - 1));
+        }
+
+        if (is_string($createdAt)) {
+            $meta[] = Meta::date(Carbon::parse($createdAt));
+        }
 
         return new Card(
-            title: $discussion->title,
-            description: $this->excerpt($discussion, $actor),
+            title: $title,
+            description: self::excerpt($post),
             meta: $meta,
         );
     }
 
-    private function excerpt(Discussion $discussion, User $actor): ?string
+    /**
+     * Asks the API as the reader, so that what other extensions hide from them stays hidden.
+     * Posts are listed instead of showing the discussion, which would count as a view.
+     */
+    private function fetch(int $id, User $actor): array
     {
-        $post = $discussion->firstPost;
+        $response = $this->api
+            ->withActor($actor)
+            ->withQueryParams([
+                'filter' => ['discussion' => (string) $id],
+                'include' => 'discussion,discussion.user',
+                'fields' => [
+                    'posts' => 'number,contentHtml,discussion',
+                    'discussions' => 'title,commentCount,createdAt,user',
+                    'users' => 'username',
+                ],
+                'page' => ['limit' => '1'],
+            ])
+            ->get('/posts');
 
-        if (! $post instanceof CommentPost || ! $post->isVisibleTo($actor)) {
-            return null;
+        if ($response->getStatusCode() !== 200) {
+            return [];
         }
 
-        // Rendered for the reader, so that what other extensions hide from them stays hidden.
-        $html = $post->withoutRelations()->formatContent(RequestUtil::withActor(new ServerRequest(), $actor));
+        $document = json_decode((string) $response->getBody(), true);
+
+        return is_array($document) ? $document : [];
+    }
+
+    private static function included(array $document, string $type): array
+    {
+        $included = $document['included'] ?? null;
+
+        foreach (is_array($included) ? $included : [] as $resource) {
+            if (is_array($resource) && ($resource['type'] ?? null) === $type) {
+                $attributes = $resource['attributes'] ?? null;
+
+                return is_array($attributes) ? $attributes : [];
+            }
+        }
+
+        return [];
+    }
+
+    private static function excerpt(array $post): ?string
+    {
+        $html = $post['contentHtml'] ?? null;
+
+        if (($post['number'] ?? null) !== 1 || ! is_string($html)) {
+            return null;
+        }
 
         $plain = self::plainText($html);
 
@@ -82,7 +136,7 @@ final class DiscussionCard implements RouteCard
         return trim(preg_replace('/\s+/u', ' ', $text) ?? '');
     }
 
-    private function tagNames(Discussion $discussion, User $actor): array
+    private function tagNames(int $discussionId, User $actor): array
     {
         if (! $this->extensions->isEnabled('flarum-tags')) {
             return [];
@@ -92,7 +146,7 @@ final class DiscussionCard implements RouteCard
 
         $query = Tag::whereVisibleTo($actor)
             ->join('discussion_tag', 'discussion_tag.tag_id', '=', 'tags.id')
-            ->where('discussion_tag.discussion_id', $discussion->id)
+            ->where('discussion_tag.discussion_id', $discussionId)
             ->orderBy('tags.position');
 
         foreach ($query->get(['tags.name']) as $tag) {

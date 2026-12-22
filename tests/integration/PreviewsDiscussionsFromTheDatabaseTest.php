@@ -12,6 +12,9 @@
 namespace Datlechin\LinkPreview\Tests\integration;
 
 use Carbon\Carbon;
+use Flarum\Api\Resource\DiscussionResource;
+use Flarum\Api\Resource\PostResource;
+use Flarum\Api\Schema\Str;
 use Flarum\Discussion\Discussion;
 use Flarum\Extend;
 use Flarum\Http\RequestUtil;
@@ -113,6 +116,50 @@ class PreviewsDiscussionsFromTheDatabaseTest extends TestCase
 
         $this->assertSame('Rub it with oil and log in to read the rest.', $guest);
         $this->assertSame('Rub it with oil and bake it upside down.', $member);
+    }
+
+    #[Test]
+    public function what_an_extension_removes_from_the_api_is_not_in_the_card(): void
+    {
+        $this->extend(
+            (new Extend\ApiResource(PostResource::class))
+                ->field('contentHtml', fn (Str $field) => $field->get(fn () => '')),
+        );
+
+        $data = $this->data($this->preview('http://localhost/d/1'));
+
+        $this->assertSame('Ways to season a cast iron pan', $data['title']);
+        $this->assertNull($data['description']);
+    }
+
+    #[Test]
+    public function a_discussion_whose_title_an_extension_removes_has_no_card(): void
+    {
+        $this->extend(
+            (new Extend\ApiResource(DiscussionResource::class))
+                ->field('title', fn (Str $field) => $field->get(fn () => '')),
+        );
+
+        $response = $this->preview('http://localhost/d/1');
+
+        $this->assertSame('no_metadata', $this->data($response)['error']);
+        $this->assertStringNotContainsString('Rub it with oil', (string) $response->getBody());
+    }
+
+    #[Test]
+    public function a_reply_does_not_stand_in_for_a_first_post_that_is_hidden(): void
+    {
+        $this->app();
+        $this->database()->table('posts')->where('id', 1)->update(['hidden_at' => Carbon::now()]);
+        $this->database()->table('posts')->insert([
+            'discussion_id' => 1, 'number' => 2, 'created_at' => Carbon::now(), 'user_id' => 1,
+            'type' => 'comment', 'content' => '<t><p>Just a reply.</p></t>',
+        ]);
+
+        $data = $this->data($this->preview('http://localhost/d/1'));
+
+        $this->assertSame('Ways to season a cast iron pan', $data['title']);
+        $this->assertNull($data['description']);
     }
 
     #[Test]
