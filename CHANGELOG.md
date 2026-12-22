@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.2.4] - 2026-12-22
+
+### Security
+
+- The card of a discussion could show the title and text of a discussion that another extension hides in the API, such as one locked by Tag Passwords. The card is now built from what the API returns to the reader.
+
 ## [2.2.3] - 2026-12-22
 
 ### Security
@@ -112,7 +118,8 @@ Requires Flarum 2.0. The extension was rewritten.
 - Only `http` and `https` URLs are fetched, and TLS certificates are always verified.
 - Each page is limited to 1 MiB and 8 seconds, and each user to 30 requests per minute. Failed previews are cached.
 
-[Unreleased]: https://github.com/datlechin/flarum-link-preview/compare/v2.2.3...HEAD
+[Unreleased]: https://github.com/datlechin/flarum-link-preview/compare/v2.2.4...HEAD
+[2.2.4]: https://github.com/datlechin/flarum-link-preview/compare/v2.2.3...v2.2.4
 [2.2.3]: https://github.com/datlechin/flarum-link-preview/compare/v2.2.2...v2.2.3
 [2.2.2]: https://github.com/datlechin/flarum-link-preview/compare/v2.2.1...v2.2.2
 [2.2.1]: https://github.com/datlechin/flarum-link-preview/compare/v2.2.0...v2.2.1
