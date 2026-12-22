@@ -13,10 +13,14 @@ namespace Datlechin\LinkPreview\Tests\integration;
 
 use Carbon\Carbon;
 use Flarum\Discussion\Discussion;
+use Flarum\Extend;
+use Flarum\Http\RequestUtil;
 use Flarum\Post\Post;
 use Flarum\Testing\integration\RetrievesAuthorizedUsers;
 use Flarum\Testing\integration\TestCase;
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Http\Message\ServerRequestInterface;
+use s9e\TextFormatter\Renderer;
 
 class PreviewsDiscussionsFromTheDatabaseTest extends TestCase
 {
@@ -93,6 +97,33 @@ class PreviewsDiscussionsFromTheDatabaseTest extends TestCase
         $this->assertStringContainsString('Rub it with oil', (string) $data['description']);
         $this->assertSame('The Cast Iron Club', $data['siteName']);
         $this->assertNull($data['image']);
+    }
+
+    #[Test]
+    public function what_an_extension_hides_from_the_reader_is_not_in_the_description(): void
+    {
+        $this->extend((new Extend\Formatter)->render(
+            fn (Renderer $renderer, mixed $context, string $xml, ?ServerRequestInterface $request = null): string => $request && ! RequestUtil::getActor($request)->isGuest()
+                ? $xml
+                : str_replace('bake it upside down', 'log in to read the rest', $xml)
+        ));
+
+        $guest = (string) $this->data($this->preview('http://localhost/d/1'))['description'];
+        $member = (string) $this->data($this->preview('http://localhost/d/1', ['authenticatedAs' => 2]))['description'];
+
+        $this->assertSame('Rub it with oil and log in to read the rest.', $guest);
+        $this->assertSame('Rub it with oil and bake it upside down.', $member);
+    }
+
+    #[Test]
+    public function the_description_is_the_text_of_the_post_without_its_markup(): void
+    {
+        $this->app();
+        $this->database()->table('posts')->where('id', 1)->update([
+            'content' => '<r><p>Salt &amp; <B><s>[b]</s>o<e>[/b]</e></B>il.</p><p>Then<br/>bake.</p></r>',
+        ]);
+
+        $this->assertSame('Salt & oil. Then bake.', $this->data($this->preview('http://localhost/d/1'))['description']);
     }
 
     #[Test]
