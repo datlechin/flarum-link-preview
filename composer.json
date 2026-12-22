@@ -21,6 +21,10 @@
         {
             "type": "github",
             "url": "https://github.com/sponsors/datlechin"
+        },
+        {
+            "type": "other",
+            "url": "https://buymeacoffee.com/ngoquocdat"
         }
     ],
     "require": {
